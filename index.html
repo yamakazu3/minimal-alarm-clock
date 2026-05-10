@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alarm Clock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f13;
+      color: #e8e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 48px;
+    }
+
+    /* ── 現在時刻 ── */
+    #clock {
+      font-size: clamp(3rem, 10vw, 6rem);
+      font-weight: 200;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+      color: #f0f0fa;
+    }
+
+    /* ── カード ── */
+    .card {
+      background: #1a1a24;
+      border: 1px solid #2e2e42;
+      border-radius: 20px;
+      padding: 36px 40px;
+      width: min(420px, 90vw);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .card h2 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #7070a0;
+    }
+
+    /* ── 時刻入力 ── */
+    #time-input {
+      width: 100%;
+      padding: 16px 20px;
+      font-size: 2rem;
+      font-weight: 300;
+      font-variant-numeric: tabular-nums;
+      background: #12121a;
+      border: 1px solid #2e2e42;
+      border-radius: 12px;
+      color: #e8e8f0;
+      text-align: center;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    #time-input:focus { border-color: #6060cc; }
+
+    /* ── ラベル ── */
+    .label-row {
+      display: flex;
+      gap: 10px;
+    }
+    .label-row input[type="text"] {
+      flex: 1;
+      padding: 10px 14px;
+      background: #12121a;
+      border: 1px solid #2e2e42;
+      border-radius: 10px;
+      color: #e8e8f0;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .label-row input[type="text"]:focus { border-color: #6060cc; }
+
+    /* ── ボタン ── */
+    #set-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      background: #5050cc;
+      color: #fff;
+    }
+    #set-btn:hover  { background: #6060dd; }
+    #set-btn:active { transform: scale(0.98); }
+    #set-btn.active { background: #cc4444; }
+    #set-btn.active:hover { background: #dd5555; }
+
+    /* ── アラームリスト ── */
+    #alarm-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .alarm-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: #12121a;
+      border: 1px solid #2e2e42;
+      border-radius: 12px;
+      transition: border-color 0.2s;
+    }
+    .alarm-item.ringing {
+      border-color: #cc4444;
+      animation: pulse 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes pulse {
+      from { box-shadow: 0 0 0 0 rgba(204,68,68,0); }
+      to   { box-shadow: 0 0 12px 4px rgba(204,68,68,0.4); }
+    }
+    .alarm-time  { font-size: 1.4rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+    .alarm-label { font-size: 0.8rem; color: #7070a0; margin-top: 2px; }
+    .alarm-right { display: flex; align-items: center; gap: 10px; }
+
+    .toggle {
+      width: 42px; height: 24px;
+      background: #2e2e42;
+      border-radius: 12px;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: none;
+      outline: none;
+    }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      width: 18px; height: 18px;
+      background: #fff;
+      border-radius: 50%;
+      top: 3px; left: 3px;
+      transition: transform 0.2s;
+    }
+    .toggle.on { background: #5050cc; }
+    .toggle.on::after { transform: translateX(18px); }
+
+    .delete-btn {
+      background: none;
+      border: none;
+      color: #50506a;
+      font-size: 1.2rem;
+      cursor: pointer;
+      line-height: 1;
+      transition: color 0.2s;
+    }
+    .delete-btn:hover { color: #cc4444; }
+
+    /* ── 停止バナー ── */
+    #stop-banner {
+      display: none;
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #cc4444;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      padding: 16px 40px;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(204,68,68,0.5);
+      animation: bounce 0.6s ease infinite alternate;
+    }
+    @keyframes bounce {
+      from { transform: translateX(-50%) translateY(0); }
+      to   { transform: translateX(-50%) translateY(-6px); }
+    }
+  </style>
+</head>
+<body>
+
+<div id="clock">00:00:00</div>
+
+<div class="card">
+  <h2>新しいアラーム</h2>
+  <input type="time" id="time-input" />
+  <div class="label-row">
+    <input type="text" id="label-input" placeholder="ラベル（任意）" maxlength="30" />
+  </div>
+  <button id="set-btn">アラームをセット</button>
+</div>
+
+<div class="card" id="list-card" style="display:none;">
+  <h2>セット済みアラーム</h2>
+  <div id="alarm-list"></div>
+</div>
+
+<div id="stop-banner">🔔 アラームを止める</div>
+
+<script>
+  // ── 現在時刻 ──
+  const clockEl = document.getElementById('clock');
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function tick() {
+    const now = new Date();
+    clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // ── デフォルトの時刻を今から1分後に ──
+  const defaultTime = new Date(Date.now() + 60000);
+  document.getElementById('time-input').value =
+    `${pad(defaultTime.getHours())}:${pad(defaultTime.getMinutes())}`;
+
+  // ── Web Audio ──
+  let audioCtx = null;
+  let alarmNodes = [];
+  function startAlarmSound() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const freqs = [880, 1100, 880, 1100];
+    let t = audioCtx.currentTime;
+    freqs.forEach(freq => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.3, t + 0.05);
+      gain.gain.linearRampToValueAtTime(0, t + 0.3);
+      osc.start(t);
+      osc.stop(t + 0.35);
+      t += 0.4;
+      alarmNodes.push(osc);
+    });
+    // ループ
+    alarmInterval = setInterval(() => {
+      const freqs2 = [880, 1100, 880, 1100];
+      let t2 = audioCtx.currentTime;
+      freqs2.forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0, t2);
+        gain.gain.linearRampToValueAtTime(0.3, t2 + 0.05);
+        gain.gain.linearRampToValueAtTime(0, t2 + 0.3);
+        osc.start(t2);
+        osc.stop(t2 + 0.35);
+        t2 += 0.4;
+      });
+    }, 2000);
+  }
+  let alarmInterval = null;
+  function stopAlarmSound() {
+    if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+  }
+
+  // ── アラーム管理 ──
+  let alarms = JSON.parse(localStorage.getItem('alarms') || '[]');
+  let ringingIds = new Set();
+
+  function saveAlarms() {
+    localStorage.setItem('alarms', JSON.stringify(alarms));
+  }
+
+  function renderAlarms() {
+    const list = document.getElementById('alarm-list');
+    const card = document.getElementById('list-card');
+    list.innerHTML = '';
+    if (alarms.length === 0) { card.style.display = 'none'; return; }
+    card.style.display = 'flex';
+    alarms.forEach(alarm => {
+      const item = document.createElement('div');
+      item.className = 'alarm-item' + (ringingIds.has(alarm.id) ? ' ringing' : '');
+      item.innerHTML = `
+        <div>
+          <div class="alarm-time">${alarm.time}</div>
+          ${alarm.label ? `<div class="alarm-label">${alarm.label}</div>` : ''}
+        </div>
+        <div class="alarm-right">
+          <button class="toggle ${alarm.enabled ? 'on' : ''}" data-id="${alarm.id}" title="オン/オフ"></button>
+          <button class="delete-btn" data-id="${alarm.id}" title="削除">✕</button>
+        </div>
+      `;
+      list.appendChild(item);
+    });
+
+    list.querySelectorAll('.toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const a = alarms.find(x => x.id === btn.dataset.id);
+        if (a) { a.enabled = !a.enabled; saveAlarms(); renderAlarms(); }
+      });
+    });
+    list.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        alarms = alarms.filter(x => x.id !== btn.dataset.id);
+        ringingIds.delete(btn.dataset.id);
+        if (ringingIds.size === 0) { stopRinging(); }
+        saveAlarms(); renderAlarms();
+      });
+    });
+  }
+
+  // ── セットボタン ──
+  document.getElementById('set-btn').addEventListener('click', () => {
+    const time = document.getElementById('time-input').value;
+    const label = document.getElementById('label-input').value.trim();
+    if (!time) return;
+    alarms.push({ id: Date.now().toString(), time, label, enabled: true });
+    saveAlarms();
+    renderAlarms();
+    document.getElementById('label-input').value = '';
+  });
+
+  // ── 停止バナー ──
+  const banner = document.getElementById('stop-banner');
+  function startRinging(id) {
+    ringingIds.add(id);
+    if (ringingIds.size === 1) startAlarmSound();
+    banner.style.display = 'block';
+    renderAlarms();
+  }
+  function stopRinging() {
+    stopAlarmSound();
+    banner.style.display = 'none';
+    ringingIds.clear();
+    renderAlarms();
+  }
+  banner.addEventListener('click', () => {
+    alarms.forEach(a => { if (ringingIds.has(a.id)) a.enabled = false; });
+    stopRinging();
+    saveAlarms();
+    renderAlarms();
+  });
+
+  // ── 時刻チェック ──
+  let lastCheck = '';
+  setInterval(() => {
+    const now = new Date();
+    const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    if (hhmm === lastCheck) return;
+    lastCheck = hhmm;
+    alarms.forEach(a => {
+      if (a.enabled && a.time === hhmm) startRinging(a.id);
+    });
+  }, 1000);
+
+  renderAlarms();
+</script>
+</body>
+</html>
