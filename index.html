@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Alarm Clock</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -164,6 +165,145 @@
     }
     .delete-btn:hover { color: #cc4444; }
 
+    /* ── 同期ボタン ── */
+    #sync-btn {
+      width: 100%;
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      border: 1px solid #2e2e42;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+      background: transparent;
+      color: #7070a0;
+    }
+    #sync-btn:hover { background: #1a1a30; border-color: #5050cc; color: #e8e8f0; }
+
+    /* ── 同期モーダル ── */
+    #sync-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    #sync-modal.open { display: flex; }
+    .sync-modal-inner {
+      background: #1a1a24;
+      border: 1px solid #2e2e42;
+      border-radius: 20px;
+      padding: 36px 40px;
+      width: min(360px, 90vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .sync-modal-inner h3 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #7070a0;
+    }
+    #qr-wrap {
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+      line-height: 0;
+    }
+    .sync-desc {
+      font-size: 0.82rem;
+      color: #7070a0;
+      text-align: center;
+      line-height: 1.65;
+    }
+    .sync-modal-btns {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+    .sync-modal-btns button {
+      flex: 1;
+      padding: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #copy-url-btn {
+      background: #5050cc;
+      border: none;
+      color: #fff;
+    }
+    #copy-url-btn:hover { background: #6060dd; }
+    #close-sync-btn {
+      background: transparent;
+      border: 1px solid #2e2e42;
+      color: #7070a0;
+    }
+    #close-sync-btn:hover { background: #1a1a30; color: #e8e8f0; }
+
+    /* ── インポート確認バナー ── */
+    #import-banner {
+      display: none;
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a1a24;
+      border: 1px solid #5050cc;
+      border-radius: 16px;
+      padding: 22px 28px;
+      width: min(360px, 90vw);
+      z-index: 200;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+    }
+    #import-banner h4 {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #7070a0;
+      margin-bottom: 8px;
+    }
+    #import-banner p {
+      font-size: 0.9rem;
+      color: #e8e8f0;
+      margin-bottom: 18px;
+      line-height: 1.5;
+    }
+    .import-btns {
+      display: flex;
+      gap: 10px;
+    }
+    .import-btns button {
+      flex: 1;
+      padding: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #import-ok-btn {
+      background: #5050cc;
+      border: none;
+      color: #fff;
+    }
+    #import-ok-btn:hover { background: #6060dd; }
+    #import-cancel-btn {
+      background: transparent;
+      border: 1px solid #2e2e42;
+      color: #7070a0;
+    }
+    #import-cancel-btn:hover { background: #1a1a30; color: #e8e8f0; }
+
     /* ── 停止バナー ── */
     #stop-banner {
       display: none;
@@ -203,6 +343,30 @@
 <div class="card" id="list-card" style="display:none;">
   <h2>セット済みアラーム</h2>
   <div id="alarm-list"></div>
+  <button id="sync-btn">↕ iPhoneと同期</button>
+</div>
+
+<!-- 同期モーダル -->
+<div id="sync-modal">
+  <div class="sync-modal-inner">
+    <h3>iPhone と同期</h3>
+    <div id="qr-wrap"></div>
+    <p class="sync-desc">iPhoneのカメラでQRコードをスキャンするか、<br>URLをコピーしてiPhoneで開いてください。<br>開いたページでアラームをインポートできます。</p>
+    <div class="sync-modal-btns">
+      <button id="copy-url-btn">URLをコピー</button>
+      <button id="close-sync-btn">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- インポート確認バナー -->
+<div id="import-banner">
+  <h4>同期データを検出</h4>
+  <p id="import-desc">アラームが含まれています。インポートしますか？</p>
+  <div class="import-btns">
+    <button id="import-ok-btn">インポート（上書き）</button>
+    <button id="import-cancel-btn">キャンセル</button>
+  </div>
 </div>
 
 <div id="stop-banner">🔔 アラームを止める</div>
@@ -245,7 +409,6 @@
       t += 0.4;
       alarmNodes.push(osc);
     });
-    // ループ
     alarmInterval = setInterval(() => {
       const freqs2 = [880, 1100, 880, 1100];
       let t2 = audioCtx.currentTime;
@@ -362,6 +525,79 @@
   }, 1000);
 
   renderAlarms();
+
+  // ── 同期機能 ──
+  function buildSyncUrl() {
+    const json = JSON.stringify(alarms);
+    // base64url encode to keep URL clean (Japanese labels etc.)
+    const encoded = btoa(encodeURIComponent(json).replace(/%([0-9A-F]{2})/g, (_, p) => String.fromCharCode('0x' + p)));
+    return window.location.href.split('#')[0] + '#sync=' + encoded;
+  }
+
+  let qrRendered = false;
+  document.getElementById('sync-btn').addEventListener('click', () => {
+    const modal = document.getElementById('sync-modal');
+    modal.classList.add('open');
+    if (!qrRendered) {
+      const url = buildSyncUrl();
+      QRCode.toCanvas(document.createElement('canvas'), url, { width: 220, margin: 1 }, (err, canvas) => {
+        if (!err) {
+          document.getElementById('qr-wrap').appendChild(canvas);
+          qrRendered = true;
+        }
+      });
+    }
+  });
+
+  document.getElementById('close-sync-btn').addEventListener('click', closeSyncModal);
+  document.getElementById('sync-modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('sync-modal')) closeSyncModal();
+  });
+  function closeSyncModal() {
+    document.getElementById('sync-modal').classList.remove('open');
+  }
+
+  document.getElementById('copy-url-btn').addEventListener('click', () => {
+    const url = buildSyncUrl();
+    navigator.clipboard.writeText(url).then(() => {
+      const btn = document.getElementById('copy-url-btn');
+      const orig = btn.textContent;
+      btn.textContent = 'コピーしました！';
+      setTimeout(() => { btn.textContent = orig; }, 2000);
+    });
+  });
+
+  // ── URL同期データの検出とインポート ──
+  function checkSyncData() {
+    const hash = window.location.hash;
+    if (!hash.startsWith('#sync=')) return;
+    try {
+      const encoded = hash.slice(6);
+      const json = decodeURIComponent(Array.from(atob(encoded), c => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+      const imported = JSON.parse(json);
+      if (!Array.isArray(imported) || imported.length === 0) return;
+
+      const desc = document.getElementById('import-desc');
+      desc.textContent = `${imported.length}件のアラームが含まれています。現在のアラームを上書きしてインポートしますか？`;
+      document.getElementById('import-banner').style.display = 'block';
+
+      document.getElementById('import-ok-btn').onclick = () => {
+        alarms = imported;
+        saveAlarms();
+        renderAlarms();
+        document.getElementById('import-banner').style.display = 'none';
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      };
+      document.getElementById('import-cancel-btn').onclick = () => {
+        document.getElementById('import-banner').style.display = 'none';
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      };
+    } catch {
+      // invalid sync data — silently ignore
+    }
+  }
+
+  checkSyncData();
 </script>
 </body>
 </html>
